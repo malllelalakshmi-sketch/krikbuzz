@@ -3,7 +3,7 @@ import { useState } from 'react'
 const field = { display: 'block', width: '100%', boxSizing: 'border-box', padding: 10, marginTop: 8, fontSize: 16 }
 const button = { ...field, background: '#009270', color: 'white', border: 0, borderRadius: 6 }
 
-export default function Auth() {
+export default function Auth({ onUser }) {
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('user') || 'null'))
   const [signup, setSignup] = useState(false)
   const [form, setForm] = useState({ name: '', email: '', password: '' })
@@ -25,7 +25,7 @@ export default function Auth() {
       if (!res.ok) return setError(data.error)
       localStorage.setItem('token', data.token)
       localStorage.setItem('user', JSON.stringify(data.user))
-      setUser(data.user)
+      onUser(data.user)
     } catch {
       setError('Server not reachable. Try again.')
     }
