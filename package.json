@@ -1,0 +1,7 @@
+{
+  "name": "krikbuzz",
+  "scripts": {
+    "prestart": "npx --yes kill-port 4000",
+    "start": "npm run build --prefix client && npm start --prefix server"
+  }
+}
