@@ -1,3 +1,4 @@
+import { addAuth } from './auth.js';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { exec } from 'node:child_process';
@@ -30,6 +31,7 @@ if (last) {
 }
 
 const app = express();
+await addAuth(app, db);
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 

@@ -1,3 +1,4 @@
+import Auth from './Auth.jsx'
 import { useEffect, useState } from 'react'
 
 const css = `
@@ -7,7 +8,7 @@ body { margin: 0; background: #eef1f4; }
 .wrap { max-width: 600px; margin: 0 auto; padding: 12px; font-family: system-ui, sans-serif; color: #222; }
 .card { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 4px #0002; }
 .live { color: #d32f2f; font-weight: bold; font-size: 13px; }
-.score { font-size: 44px; font-weight: bold; }
+.score { font-size: 44px; font-weight: bold; line-height: 1.2; margin: 6px 0; }
 .row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #eee; }
 .ball { width: 34px; height: 34px; border-radius: 50%; background: #e0e0e0; display: flex; align-items: center; justify-content: center; font-weight: bold; }
 .b4 { background: #1976d2; color: white; }
@@ -53,6 +54,7 @@ export default function App() {
       <style>{css}</style>
       <div className="top">🏏 Krikbuzz Live</div>
       <div className="wrap">
+        <Auth />
         <div className="card">
           <div className="live">● LIVE · Demo Match</div>
           {latest ? (
