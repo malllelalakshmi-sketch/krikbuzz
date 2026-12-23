@@ -21,4 +21,15 @@ React (Vite) -> Express REST + WebSocket (/ws) -> Postgres (Neon). Gemini for co
 
 ## Limits at 100,000 fans
 One Node process breaks first (open sockets and per-ball fan-out; balls are also kept in memory).
-Next step: several WebSocket servers with Redis pub/sub, one separate simulator, rate limits in Redis, replay from the database.
+Redis pub/sub between copies is built in (see below). Next steps: a separate simulator process, more WebSocket copies behind a load balancer, and keeping less history in memory.
+
+## Running two or more copies (Redis pub/sub)
+
+Set `REDIS_URL` on every copy and point them at the same `DATABASE_URL`.
+
+- One copy holds a short lock in Redis and bowls. If it stops, another takes over in a few seconds.
+- Balls, commentary and chat are published through Redis, so fans on any copy see them.
+- Chat and Ask rate limits are counted in Redis.
+- Without `REDIS_URL` the app runs as a single copy.
+
+Test: `TEST_REDIS_URL=redis://localhost:6379 npm test --prefix server`

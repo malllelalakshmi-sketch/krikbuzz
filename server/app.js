@@ -5,10 +5,11 @@ import { WebSocketServer } from 'ws';
 import { TEAMS, nextBall, openSlot, inningsOver } from './game.js';
 import { answer, commentate, templateLine, highlights } from './ai.js';
 import { addAuth } from './auth.js';
-import { addChat, rateLimiter } from './chat.js';
+import { addChat } from './chat.js';
 import { addPredictions } from './predictions.js';
+import { createCluster } from './cluster.js';
 
-export async function createApp(db) {
+export async function createApp(db, redisUrl = process.env.REDIS_URL?.trim()) {
   await db.query('CREATE TABLE IF NOT EXISTS balls (seq INTEGER PRIMARY KEY, data JSONB NOT NULL)');
   const balls = (await db.query('SELECT data FROM balls ORDER BY seq')).rows.map((r) => r.data);
 
@@ -16,7 +17,7 @@ export async function createApp(db) {
   app.use(express.json({ limit: '10kb' }));
   const server = http.createServer(app);
   const wss = new WebSocketServer({ server, path: '/ws' });
-  const broadcast = (message) => {
+  const sendLocal = (message) => {
     const json = JSON.stringify(message); // build once, send to everyone
     for (const client of wss.clients) if (client.readyState === 1) client.send(json);
   };
@@ -40,8 +41,30 @@ export async function createApp(db) {
     };
   };
 
+  // Messages from this copy and from other copies arrive here, one at a time, in order
+  let inbox = Promise.resolve();
+  async function receive(message) {
+    if (message.type === 'ball' && message.seq > (balls.at(-1)?.seq ?? 0)) {
+      if (message.seq > (balls.at(-1)?.seq ?? 0) + 1) { // we missed some: read them from the database
+        const more = await db.query('SELECT data FROM balls WHERE seq > $1 AND seq < $2 ORDER BY seq', [balls.at(-1)?.seq ?? 0, message.seq]);
+        for (const row of more.rows) { balls.push(row.data); sendLocal(row.data); }
+      }
+      balls.push(message);
+    }
+    if (message.type === 'commentary') {
+      const ball = balls.findLast((b) => b.seq === message.seq);
+      if (ball) { ball.commentary = message.text; ball.ai = true; }
+    }
+    sendLocal(message);
+  }
+  const cluster = await createCluster(redisUrl, (message) => {
+    inbox = inbox.then(() => receive(message)).catch((err) => console.error('Feed:', err.message));
+  });
+  const broadcast = cluster.publish;
+  server.on('close', cluster.close);
+
   const auth = await addAuth(app, db);
-  await addChat(app, db, auth, broadcast);
+  await addChat(app, db, auth, broadcast, cluster.limit);
   const settle = await addPredictions(app, db, auth, balls);
 
   async function bowl() {
@@ -71,7 +94,7 @@ export async function createApp(db) {
   let done = balls.at(-1)?.seq ?? 0;
   let busy = false;
   async function writeCommentary() {
-    if (busy || !wss.clients.size) return;
+    if (busy || !cluster.isLeader() || (!cluster.shared && !wss.clients.size)) return;
     const fresh = ballsAfter(done).slice(-15);
     if (!fresh.length) return;
     busy = true;
@@ -100,11 +123,10 @@ export async function createApp(db) {
   app.get('/api/matches/:id', (req, res) => res.json({ match: matchInfo(), balls: inningsBalls(), lastSeq: balls.at(-1)?.seq ?? 0, summary: lastSummary() }));
   app.get('/api/matches/:id/balls', (req, res) => res.json({ balls: ballsAfter(Number(req.query.since) || 0) }));
 
-  const askLimit = rateLimiter(5, 30000);
   app.post('/api/matches/:id/ask', auth(), async (req, res) => {
     const question = String(req.body?.question || '').trim().slice(0, 200);
     if (!question) return res.status(400).json({ error: 'Type a question' });
-    if (!askLimit(req.user.id)) return res.status(429).json({ error: 'Please wait a few seconds' });
+    if (!(await cluster.limit(`ask:${req.user.id}`, 5, 30000))) return res.status(429).json({ error: 'Please wait a few seconds' });
     res.json({ answer: await answer(question, balls) });
   });
   app.post('/api/matches/:id/simulate', auth('admin'), async (req, res) => res.json({ ball: await playBall() }));
@@ -115,5 +137,5 @@ export async function createApp(db) {
     res.status(err.status || 500).json({ error: err.status ? 'Bad request' : 'Something went wrong' });
   });
 
-  return { server, playBall, writeCommentary, balls };
+  return { server, playBall, writeCommentary, balls, isLeader: cluster.isLeader };
 }
