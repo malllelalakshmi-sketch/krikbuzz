@@ -1,3 +1,4 @@
+import { addAI } from './ai.js';
 import { addAuth } from './auth.js';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
@@ -34,6 +35,7 @@ const app = express();
 await addAuth(app, db);
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
+addAI(app, balls, wss);
 
 async function nextBall() {
   let s = { innings, runs, wickets, legal };

@@ -1,3 +1,4 @@
+import AI from './AI.jsx'
 import { useEffect, useState } from 'react'
 import Auth from './Auth.jsx'
 
@@ -9,7 +10,7 @@ body { margin: 0; background: #eef1f4; }
 .wrap { max-width: 600px; margin: 0 auto; padding: 12px; font-family: system-ui, sans-serif; color: #222; }
 .card { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 4px #0002; }
 .pic { width: 100%; display: block; border-radius: 12px; margin-bottom: 12px; }
-.teams { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; font-weight: bold; }
+.teams { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; font-weight: bold; gap: 12px; }
 .logo { width: 48px; height: 48px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: white; margin-right: 8px; }
 .score { font-size: 44px; font-weight: bold; line-height: 1.2; }
 .live { color: #d32f2f; font-weight: bold; font-size: 13px; }
@@ -75,6 +76,7 @@ function Home() {
           </>
         ) : <p>Loading score...</p>}
       </div>
+      <AI />
       <div className="card">
         <b>Ball by ball</b>
         {balls.slice(0, 12).map((b) => (
