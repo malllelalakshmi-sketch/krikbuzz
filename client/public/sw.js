@@ -15,7 +15,7 @@ self.addEventListener('fetch', (e) => {
 // Wicket notifications
 self.addEventListener('push', (e) => {
   const data = e.data?.json() ?? { title: 'Krikbuzz Live', body: '' }
-  e.waitUntil(self.registration.showNotification(data.title, { body: data.body, tag: 'wicket' }))
+  e.waitUntil(self.registration.showNotification(data.title, { body: data.body, tag: 'wicket', renotify: true }))
 })
 self.addEventListener('notificationclick', (e) => {
   e.notification.close()
