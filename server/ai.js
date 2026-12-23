@@ -12,7 +12,7 @@ export async function gemini(prompt) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
         body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(prompt.startsWith('Write') ? 25000 : 10000),
       });
       const data = await res.json();
       const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('').trim();
