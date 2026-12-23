@@ -8,6 +8,7 @@ import { addAuth } from './auth.js';
 import { addChat } from './chat.js';
 import { addPredictions } from './predictions.js';
 import { createCluster } from './cluster.js';
+import { addPush } from './push.js';
 
 export async function createApp(db, redisUrl = process.env.REDIS_URL?.trim()) {
   await db.query('CREATE TABLE IF NOT EXISTS balls (seq INTEGER PRIMARY KEY, data JSONB NOT NULL)');
@@ -66,6 +67,7 @@ export async function createApp(db, redisUrl = process.env.REDIS_URL?.trim()) {
   const auth = await addAuth(app, db);
   await addChat(app, db, auth, broadcast, cluster.limit);
   const settle = await addPredictions(app, db, auth, balls);
+  const notify = await addPush(app, db, auth);
 
   async function bowl() {
     const ball = nextBall(balls.at(-1));
@@ -81,6 +83,7 @@ export async function createApp(db, redisUrl = process.env.REDIS_URL?.trim()) {
     }
     balls.push(ball);
     broadcast(ball);
+    notify(ball).catch((err) => console.error('Push:', err.message)); // never holds up the feed
     if (ball.overEnd) await settle(ball);
     return ball;
   }

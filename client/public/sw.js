@@ -11,3 +11,13 @@ self.addEventListener('fetch', (e) => {
     return res
   }).catch(() => caches.match(e.request)))
 })
+
+// Wicket notifications
+self.addEventListener('push', (e) => {
+  const data = e.data?.json() ?? { title: 'Krikbuzz Live', body: '' }
+  e.waitUntil(self.registration.showNotification(data.title, { body: data.body, tag: 'wicket' }))
+})
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close()
+  e.waitUntil(self.clients.openWindow('/#live'))
+})

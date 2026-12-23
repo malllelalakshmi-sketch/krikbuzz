@@ -33,3 +33,7 @@ Set `REDIS_URL` on every copy and point them at the same `DATABASE_URL`.
 - Without `REDIS_URL` the app runs as a single copy.
 
 Test: `TEST_REDIS_URL=redis://localhost:6379 npm test --prefix server`
+
+## Wicket alerts (web push)
+
+Logged-in fans can turn on alerts on the home page. The server sends at most one wicket alert every 2 minutes. Keys are created on first start and stored in the database.

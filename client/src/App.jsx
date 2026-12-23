@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import './App.css'
+import Alerts from './Alerts.jsx'
 import { useMatch } from './api.js'
 import { Ask, Chat, Chip, Feed, Leaderboard, Login, Predict, Scorecard } from './pages.jsx'
 
@@ -74,6 +75,7 @@ export default function App() {
                       <ul>{match.summary.points.map((p) => <li key={p}>{p}</li>)}</ul></section>
                   )}
                   <Leaderboard />
+                  {user && <Alerts />}
                   {!user && <section className="card promo"><h2>Play along</h2><p>Predict every over, chat with fans and ask the AI.</p><a className="btn" href="#login">Join free</a></section>}
                 </div>
               </div>
