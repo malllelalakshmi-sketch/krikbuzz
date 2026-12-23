@@ -1,126 +1,87 @@
-import Chat from './Chat.jsx'
-import AI from './AI.jsx'
 import { useEffect, useState } from 'react'
-import Auth from './Auth.jsx'
+import './App.css'
+import { useMatch } from './api.js'
+import { Ask, Chat, Chip, Feed, Leaderboard, Login, Predict, Scorecard } from './pages.jsx'
 
-const css = `
-body { margin: 0; background: #eef1f4; }
-#root { width: 100% !important; max-width: 100% !important; margin: 0; border: 0 !important; text-align: left; }
-.top { background: #009270; color: white; padding: 14px 16px; font-size: 20px; font-weight: bold; display: flex; justify-content: space-between; }
-.top button { border: 0; border-radius: 6px; padding: 6px 12px; }
-.wrap { max-width: 600px; margin: 0 auto; padding: 12px; font-family: system-ui, sans-serif; color: #222; }
-.card { background: white; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 4px #0002; }
-.pic { width: 100%; display: block; border-radius: 12px; margin-bottom: 12px; }
-.teams { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; font-weight: bold; gap: 12px; }
-.logo { width: 48px; height: 48px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: white; margin-right: 8px; }
-.score { font-size: 44px; font-weight: bold; line-height: 1.2; }
-.menu { display: flex; gap: 8px; margin-bottom: 12px; }
-.menu button { flex: 1; padding: 10px; border: 0; border-radius: 8px; background: white; font-weight: bold; cursor: pointer; }
-.menu button.on { background: #009270; color: white; }
-.live { color: #d32f2f; font-weight: bold; font-size: 13px; }
-.over { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-.row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #eee; }
-.ball { width: 34px; height: 34px; border-radius: 50%; background: #e0e0e0; display: flex; align-items: center; justify-content: center; font-weight: bold; }
-.b4 { background: #1976d2; color: white; }
-.b6 { background: #7b1fa2; color: white; }
-.bW { background: #d32f2f; color: white; }
-`
+const PAGES = [['home', '🏠', 'Home'], ['live', '🏏', 'Live score'], ['predict', '🎯', 'Predict'], ['chat', '💬', 'Fan chat'], ['ask', '🤖', 'Ask AI']]
+const PRIVATE = ['predict', 'chat', 'ask']
 
-const text = { 0: 'No run', 1: '1 run', 2: '2 runs', 4: 'FOUR!', 6: 'SIX!', W: 'WICKET!', Wd: 'Wide' }
-const chip = (b) => <span className={'ball b' + b.result} key={b.seq}>{b.result}</span>
-
-function Home({ tab }) {
-  const [balls, setBalls] = useState([])
-
-  useEffect(() => {
-    let socket, lastSeq = 0, stopped = false
-    function connect() {
-      const base = import.meta.env.DEV ? 'ws://localhost:4000' : (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host
-      socket = new WebSocket(base + '/ws?matchId=demo&since=' + lastSeq)
-      socket.onmessage = (event) => {
-        const ball = JSON.parse(event.data)
-        lastSeq = ball.seq
-        setBalls((old) => [ball, ...old].slice(0, 30))
-      }
-      socket.onclose = () => { if (!stopped) setTimeout(connect, 1000) }
-    }
-    connect()
-    return () => { stopped = true; socket.close() }
-  }, [])
-
-  const latest = balls[0]
-  let rate = '0.00', thisOver = []
-  if (latest) {
-    const [over, part] = latest.overs.split('.').map(Number)
-    const count = over * 6 + part
-    if (count) rate = (latest.runs * 6 / count).toFixed(2)
-    const current = Math.floor(Math.max(count - 1, 0) / 6)
-    thisOver = balls.filter((b) => {
-      const [o, p] = b.overs.split('.').map(Number)
-      return b.innings === latest.innings && Math.floor(Math.max(o * 6 + p - (b.result === 'Wd' ? 0 : 1), 0) / 6) === current
-    }).reverse()
-  }
-
+function Score({ balls, online }) {
+  const last = balls.at(-1)
+  if (!last) return <section className="hero"><h1>Demo T20 Match</h1><p>Waiting for the first ball...</p></section>
+  const rate = last.legal ? (last.runs * 6 / last.legal).toFixed(2) : '0.00'
   return (
-    <>
-      {tab === 'Home' && <img className="pic" src="/banner.svg" alt="Cricket stadium" />}
-      <div className="card">
-        <div className="live">● LIVE · Demo T20 Match</div>
-        <div className="teams">
-          <span><span className="logo" style={{ background: '#e65100' }}>HH</span>Hyderabad Hawks</span>
-          <span>vs</span>
-          <span><span className="logo" style={{ background: '#1565c0' }}>MM</span>Mumbai Mariners</span>
-        </div>
-        {latest ? (
-          <>
-            <div className="score">{latest.runs}/{latest.wickets}</div>
-            <div>Overs: {latest.overs} / 20 · Run rate: {rate}</div>
-            <p><b>This over</b></p>
-            <div className="over">{thisOver.map(chip)}</div>
-          </>
-        ) : <p>Loading score...</p>}
-      </div>
-      {tab === 'AI' && <AI />}
-      {tab === 'Live' && <div className="card">
-        <b>Ball by ball</b>
-        {balls.slice(0, 12).map((b) => (
-          <div className="row" key={b.seq}>{chip(b)}<span>{b.overs} ov · {text[b.result]}</span></div>
-        ))}
-      </div>}
-    </>
+    <section className="hero" aria-label="Live score">
+      <p className="live">{online ? '● LIVE' : '○ Reconnecting...'} · Demo T20 · Innings {last.innings}</p>
+      <h1>{last.battingTeam} <span>vs {last.bowlingTeam}</span></h1>
+      <p className="score" aria-live="polite">{last.runs}/{last.wickets}</p>
+      <p>Overs {last.overs} / 20 · Run rate {rate}</p>
+      <p>At the crease: {last.nextBatter}, {last.nextNonStriker} · Bowler: {last.bowler}</p>
+      <div className="over" aria-label="This over">{balls.filter((b) => b.overNo === last.overNo).map((b) => <Chip key={b.seq} b={b} />)}</div>
+    </section>
   )
 }
 
+const pageNow = () => (PAGES.some(([id]) => id === location.hash.slice(1)) || location.hash === '#login' ? location.hash.slice(1) : 'home')
+
 export default function App() {
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('user') || 'null'))
-  const [tab, setTab] = useState('Home')
-  const logout = () => { localStorage.clear(); setUser(null) }
+  const [page, setPage] = useState(pageNow)
+  const match = useMatch()
+  const balls = match.balls.filter((b) => b.batter && b.innings === match.balls.at(-1)?.innings)
+
+  const logout = () => { localStorage.removeItem('token'); localStorage.removeItem('user'); setUser(null) }
+  useEffect(() => {
+    const change = () => { setPage(pageNow()); window.scrollTo(0, 0) }
+    window.addEventListener('hashchange', change)
+    window.addEventListener('logout', logout)
+    return () => { window.removeEventListener('hashchange', change); window.removeEventListener('logout', logout) }
+  }, [])
+
+  const needsLogin = page === 'login' || (PRIVATE.includes(page) && !user)
 
   return (
     <>
-      <style>{css}</style>
-      <div className="top">
-        <span>🏏 Krikbuzz Live</span>
-        {user && <span>{user.name} <button onClick={logout}>Log out</button></span>}
-      </div>
-      <div className="wrap">
-        {user ? (
-          <>
-            <div className="menu">
-              {['Home', 'Live', 'AI', 'Chat'].map((t) => (
-                <button key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>
-              ))}
-            </div>
-            <Home tab={tab} />
-            {tab === 'Chat' && <Chat />}
-          </>
+      <header>
+        <a className="logo" href="#home">🏏 Krikbuzz <em>Live</em></a>
+        {user ? <span>Hi, {user.name} <button onClick={logout}>Log out</button></span> : <a className="btn" href="#login">Login</a>}
+      </header>
+      <nav aria-label="Main">
+        {PAGES.map(([id, icon, label]) => (
+          <a key={id} href={'#' + id} aria-current={page === id ? 'page' : undefined}><span aria-hidden="true">{icon}</span>{label}</a>
+        ))}
+      </nav>
+      <main>
+        {match.loading && <p className="card" role="status">Loading match...</p>}
+        {match.error && <div className="card error" role="alert">{match.error} <button onClick={match.retry}>Try again</button></div>}
+        {needsLogin ? (
+          user ? <p className="card">You are logged in. <a href="#home">Go home</a></p> : <Login onUser={(u) => { setUser(u); if (page === 'login') location.hash = 'home' }} />
         ) : (
           <>
-            <img className="pic" src="/banner.svg" alt="Cricket stadium" />
-            <Auth onUser={setUser} />
+            {(page === 'home' || page === 'live') && <Score balls={balls} online={match.online} />}
+            {page === 'predict' && <Predict balls={match.balls} user={user} />}
+            {page === 'chat' && <Chat chat={match.chat} />}
+            {page === 'ask' && <Ask />}
+            {(page === 'home' || page === 'live') && (
+              <div className="grid">
+                <div>
+                  <section className="card"><h2>Ball by ball</h2><Feed balls={balls} limit={page === 'live' ? 60 : 8} /></section>
+                  {page === 'live' && <Scorecard balls={balls} />}
+                </div>
+                <div>
+                  {match.summary && (
+                    <section className="card"><h2>📋 Innings {match.summary.innings} summary</h2><p><b>{match.summary.title}</b></p>
+                      <ul>{match.summary.points.map((p) => <li key={p}>{p}</li>)}</ul></section>
+                  )}
+                  <Leaderboard />
+                  {!user && <section className="card promo"><h2>Play along</h2><p>Predict every over, chat with fans and ask the AI.</p><a className="btn" href="#login">Join free</a></section>}
+                </div>
+              </div>
+            )}
           </>
         )}
-      </div>
+      </main>
+      <footer>Krikbuzz Live · Demo match with simulated balls · AI commentary can be wrong</footer>
     </>
   )
 }
