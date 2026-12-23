@@ -1,3 +1,4 @@
+import { addChat } from './chat.js';
 import { addAI } from './ai.js';
 import { addAuth } from './auth.js';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +34,7 @@ if (last) {
 
 const app = express();
 await addAuth(app, db);
+await addChat(app, db);
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: '/ws' });
 addAI(app, balls, wss);

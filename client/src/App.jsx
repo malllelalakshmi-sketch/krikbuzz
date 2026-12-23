@@ -1,3 +1,4 @@
+import Chat from './Chat.jsx'
 import AI from './AI.jsx'
 import { useEffect, useState } from 'react'
 import Auth from './Auth.jsx'
@@ -13,6 +14,9 @@ body { margin: 0; background: #eef1f4; }
 .teams { display: flex; justify-content: space-between; align-items: center; margin: 12px 0; font-weight: bold; gap: 12px; }
 .logo { width: 48px; height: 48px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: white; margin-right: 8px; }
 .score { font-size: 44px; font-weight: bold; line-height: 1.2; }
+.menu { display: flex; gap: 8px; margin-bottom: 12px; }
+.menu button { flex: 1; padding: 10px; border: 0; border-radius: 8px; background: white; font-weight: bold; cursor: pointer; }
+.menu button.on { background: #009270; color: white; }
 .live { color: #d32f2f; font-weight: bold; font-size: 13px; }
 .over { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
 .row { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-bottom: 1px solid #eee; }
@@ -25,7 +29,7 @@ body { margin: 0; background: #eef1f4; }
 const text = { 0: 'No run', 1: '1 run', 2: '2 runs', 4: 'FOUR!', 6: 'SIX!', W: 'WICKET!', Wd: 'Wide' }
 const chip = (b) => <span className={'ball b' + b.result} key={b.seq}>{b.result}</span>
 
-function Home() {
+function Home({ tab }) {
   const [balls, setBalls] = useState([])
 
   useEffect(() => {
@@ -59,7 +63,7 @@ function Home() {
 
   return (
     <>
-      <img className="pic" src="/banner.svg" alt="Cricket stadium" />
+      {tab === 'Home' && <img className="pic" src="/banner.svg" alt="Cricket stadium" />}
       <div className="card">
         <div className="live">● LIVE · Demo T20 Match</div>
         <div className="teams">
@@ -76,19 +80,20 @@ function Home() {
           </>
         ) : <p>Loading score...</p>}
       </div>
-      <AI />
-      <div className="card">
+      {tab === 'AI' && <AI />}
+      {tab === 'Live' && <div className="card">
         <b>Ball by ball</b>
         {balls.slice(0, 12).map((b) => (
           <div className="row" key={b.seq}>{chip(b)}<span>{b.overs} ov · {text[b.result]}</span></div>
         ))}
-      </div>
+      </div>}
     </>
   )
 }
 
 export default function App() {
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('user') || 'null'))
+  const [tab, setTab] = useState('Home')
   const logout = () => { localStorage.clear(); setUser(null) }
 
   return (
@@ -99,7 +104,17 @@ export default function App() {
         {user && <span>{user.name} <button onClick={logout}>Log out</button></span>}
       </div>
       <div className="wrap">
-        {user ? <Home /> : (
+        {user ? (
+          <>
+            <div className="menu">
+              {['Home', 'Live', 'AI', 'Chat'].map((t) => (
+                <button key={t} className={t === tab ? 'on' : ''} onClick={() => setTab(t)}>{t}</button>
+              ))}
+            </div>
+            <Home tab={tab} />
+            {tab === 'Chat' && <Chat />}
+          </>
+        ) : (
           <>
             <img className="pic" src="/banner.svg" alt="Cricket stadium" />
             <Auth onUser={setUser} />

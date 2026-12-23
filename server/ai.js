@@ -3,7 +3,7 @@ import express from 'express';
 
 const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 
-async function gemini(prompt) {
+export async function gemini(prompt) {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) throw new Error('GEMINI_API_KEY is missing');
   let problem;
@@ -38,7 +38,7 @@ function facts(balls) {
     '. Last 6 deliveries, oldest first: ' + inn.slice(-6).map((b) => b.result).join(' ') + ' (W = wicket, Wd = wide).';
 }
 
-function userId(req) {
+export function userId(req) {
   const [data, sig] = (req.headers.authorization || '').replace('Bearer ', '').split('.');
   if (!data || !sig) return null;
   const secret = process.env.AUTH_SECRET || process.env.DATABASE_URL;
@@ -60,8 +60,9 @@ export function addAI(app, balls, wss) {
     if (!['W', 6, 4].includes(ball.result) || Date.now() - lastTime < 90000) return;
     lastSeq = ball.seq; lastTime = Date.now();
     try {
-      const text = await gemini('Write one exciting cricket commentary sentence for the latest delivery (' + ball.result +
-        '). Use only these facts and invent no player names or numbers. ' + facts(balls));
+      const text = await gemini('Write one short cricket commentary sentence. What just happened: the Hyderabad Hawks batter ' +
+        (ball.result === 'W' ? 'got OUT, a success for the Mumbai Mariners bowler' : 'hit a ' + (ball.result === 6 ? 'SIX' : 'FOUR') + ', a success for Hyderabad Hawks') +
+        '. Invent no player names or numbers. Match facts: ' + facts(balls));
       commentary.unshift({ seq: ball.seq, overs: ball.overs, text });
       commentary.splice(5);
     } catch (err) { console.error('AI commentary:', err.message); }
