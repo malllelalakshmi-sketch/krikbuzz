@@ -7,11 +7,11 @@ try { process.loadEnvFile(new URL('.env', import.meta.url)); } catch {} // .env 
 const db = new pg.Pool({ connectionString: process.env.DATABASE_URL?.trim() });
 db.on('error', (err) => console.error('DB error:', err.message));
 
-const { server, playBall, writeCommentary, balls, isLeader } = await createApp(db);
+const { server, playBall, writeCommentary, balls, isLeader, isActive } = await createApp(db);
 console.log(`Loaded ${balls.length} balls from database`);
 
-async function loop() { // one ball every 2.5 seconds, forever
-  try { if (isLeader()) await playBall(); } catch (err) { console.error('Ball not saved:', err.message); }
+async function loop() { // one ball every 2.5 seconds while anyone is using the site; rests otherwise to stay free
+  try { if (isLeader() && (await isActive())) await playBall(); } catch (err) { console.error('Ball not saved:', err.message); }
   setTimeout(loop, 2500);
 }
 loop();

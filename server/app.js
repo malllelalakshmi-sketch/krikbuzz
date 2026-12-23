@@ -10,9 +10,14 @@ import { addPredictions } from './predictions.js';
 import { createCluster } from './cluster.js';
 import { addPush } from './push.js';
 
+const KEEP = 5000; // balls kept for replay; older ones are deleted so free storage and memory never fill up
+
 export async function createApp(db, redisUrl = process.env.REDIS_URL?.trim()) {
   await db.query('CREATE TABLE IF NOT EXISTS balls (seq INTEGER PRIMARY KEY, data JSONB NOT NULL)');
+  const newest = (await db.query('SELECT seq FROM balls ORDER BY seq DESC LIMIT 1')).rows[0]?.seq ?? 0;
+  await db.query('DELETE FROM balls WHERE seq <= $1', [newest - KEEP]);
   const balls = (await db.query('SELECT data FROM balls ORDER BY seq')).rows.map((r) => r.data);
+  const trim = () => { if (balls.length > KEEP + 500) balls.splice(0, balls.length - KEEP); };
 
   const app = express();
   app.use(express.json({ limit: '10kb' }));
@@ -42,6 +47,8 @@ export async function createApp(db, redisUrl = process.env.REDIS_URL?.trim()) {
     };
   };
 
+  let visited = Date.now(); // last time someone used the match API
+
   // Messages from this copy and from other copies arrive here, one at a time, in order
   let inbox = Promise.resolve();
   async function receive(message) {
@@ -51,6 +58,7 @@ export async function createApp(db, redisUrl = process.env.REDIS_URL?.trim()) {
         for (const row of more.rows) { balls.push(row.data); sendLocal(row.data); }
       }
       balls.push(message);
+      trim();
     }
     if (message.type === 'commentary') {
       const ball = balls.findLast((b) => b.seq === message.seq);
@@ -60,7 +68,7 @@ export async function createApp(db, redisUrl = process.env.REDIS_URL?.trim()) {
   }
   const cluster = await createCluster(redisUrl, (message) => {
     inbox = inbox.then(() => receive(message)).catch((err) => console.error('Feed:', err.message));
-  }, () => wss.clients.size > 0);
+  }, () => wss.clients.size > 0 || Date.now() - visited < 300000);
   const broadcast = cluster.publish;
   server.on('close', cluster.close);
 
@@ -82,7 +90,9 @@ export async function createApp(db, redisUrl = process.env.REDIS_URL?.trim()) {
       throw err;
     }
     balls.push(ball);
+    trim();
     broadcast(ball);
+    if (ball.seq % 500 === 0) await db.query('DELETE FROM balls WHERE seq <= $1', [ball.seq - KEEP]);
     notify(ball).catch((err) => console.error('Push:', err.message)); // never holds up the feed
     if (ball.overEnd) await settle(ball);
     return ball;
@@ -121,6 +131,7 @@ export async function createApp(db, redisUrl = process.env.REDIS_URL?.trim()) {
   });
 
   app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+  app.use('/api/matches', (req, res, next) => { visited = Date.now(); next(); });
   app.get('/api/matches', (req, res) => res.json({ matches: [matchInfo()] }));
   app.use('/api/matches/:id', (req, res, next) => (req.params.id === 'demo' ? next() : res.status(404).json({ error: 'Match not found' })));
   app.get('/api/matches/:id', (req, res) => res.json({ match: matchInfo(), balls: inningsBalls(), lastSeq: balls.at(-1)?.seq ?? 0, summary: lastSummary() }));
@@ -140,5 +151,5 @@ export async function createApp(db, redisUrl = process.env.REDIS_URL?.trim()) {
     res.status(err.status || 500).json({ error: err.status ? 'Bad request' : 'Something went wrong' });
   });
 
-  return { server, playBall, writeCommentary, balls, isLeader: cluster.isLeader };
+  return { server, playBall, writeCommentary, balls, isLeader: cluster.isLeader, isActive: cluster.hasViewers };
 }

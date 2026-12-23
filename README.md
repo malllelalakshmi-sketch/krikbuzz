@@ -37,3 +37,8 @@ Test: `TEST_REDIS_URL=redis://localhost:6379 npm test --prefix server`
 ## Wicket alerts (web push)
 
 Logged-in fans can turn on alerts on the home page. The server sends at most one wicket alert every 2 minutes. Keys are created on first start and stored in the database.
+
+## Staying inside free limits
+
+- The match rests when nobody has used it for 5 minutes (no open page and no match API call) and resumes on the next visit. This lets the free database sleep.
+- Only the latest 5000 or so balls are kept.
