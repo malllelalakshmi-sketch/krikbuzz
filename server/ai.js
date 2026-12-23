@@ -2,11 +2,11 @@ import { scorecard } from './game.js';
 
 const MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
 
-export async function gemini(prompt) {
+export async function gemini(prompt, models = MODELS) {
   const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) throw new Error('GEMINI_API_KEY is missing');
   let problem;
-  for (const model of MODELS) {
+  for (const model of models) {
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
@@ -34,7 +34,8 @@ export function templateLine(b) {
   return `${b.bowler} to ${b.batter}, ${what}.`;
 }
 
-export async function commentate(balls, ask = gemini) {
+// Commentary uses only the light model, so the other model's quota is kept for fans' questions
+export async function commentate(balls, ask = (prompt) => gemini(prompt, MODELS.slice(0, 1))) {
   const data = JSON.stringify(balls.map((b) => ({ seq: b.seq, bowler: b.bowler, batter: b.batter, result: b.result })));
   const reply = await ask('Write one short lively cricket commentary line for EACH ball below, using only that ball data. ' +
     'Do not write any numbers or scores. result W means the batter is out, Wd means wide. ' +

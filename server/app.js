@@ -59,7 +59,7 @@ export async function createApp(db, redisUrl = process.env.REDIS_URL?.trim()) {
   }
   const cluster = await createCluster(redisUrl, (message) => {
     inbox = inbox.then(() => receive(message)).catch((err) => console.error('Feed:', err.message));
-  });
+  }, () => wss.clients.size > 0);
   const broadcast = cluster.publish;
   server.on('close', cluster.close);
 
@@ -94,8 +94,8 @@ export async function createApp(db, redisUrl = process.env.REDIS_URL?.trim()) {
   let done = balls.at(-1)?.seq ?? 0;
   let busy = false;
   async function writeCommentary() {
-    if (busy || !cluster.isLeader() || (!cluster.shared && !wss.clients.size)) return;
-    const fresh = ballsAfter(done).slice(-15);
+    if (busy || !cluster.isLeader() || !(await cluster.hasViewers())) return; // no viewers, no AI calls
+    const fresh = ballsAfter(done).slice(-50); // one call covers many balls
     if (!fresh.length) return;
     busy = true;
     try {

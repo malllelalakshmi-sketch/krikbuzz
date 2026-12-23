@@ -6,16 +6,17 @@ import { rateLimiter } from './chat.js';
 
 const CHANNEL = 'krikbuzz:feed';
 const LEADER = 'krikbuzz:leader';
+const VIEWERS = 'krikbuzz:viewers';
 const RENEW = "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) end return 0";
 
-export async function createCluster(url, deliver) {
+export async function createCluster(url, deliver, watching = () => false) {
   const local = new Map();
   const localLimit = (key, max, ms) => {
     const name = `${max}/${ms}`;
     if (!local.has(name)) local.set(name, rateLimiter(max, ms));
     return local.get(name)(key);
   };
-  if (!url) return { shared: false, publish: deliver, isLeader: () => true, limit: async (...a) => localLimit(...a), close: async () => {} };
+  if (!url) return { publish: deliver, isLeader: () => true, hasViewers: async () => watching(), limit: async (...a) => localLimit(...a), close: async () => {} };
 
   const id = randomUUID();
   const redis = createClient({ url, disableOfflineQueue: true });
@@ -23,7 +24,8 @@ export async function createCluster(url, deliver) {
   for (const c of [redis, listener]) c.on('error', (err) => console.error('Redis:', err.message));
 
   let leader = false;
-  async function elect() { // only one copy bowls; if it dies, another takes over in about 5 seconds
+  async function elect() {
+    if (watching()) redis.set(VIEWERS, '1', { PX: 3000 }).catch(() => {}); // tell the leader someone is here // only one copy bowls; if it dies, another takes over in about 5 seconds
     try {
       leader = !!(await redis.set(LEADER, id, { NX: true, PX: 5000 })) ||
         !!(await redis.eval(RENEW, { keys: [LEADER], arguments: [id, '5000'] }));
@@ -38,7 +40,9 @@ export async function createCluster(url, deliver) {
   const timer = setInterval(elect, 1000);
 
   return {
-    shared: true,
+    async hasViewers() { // on any copy
+      try { return watching() || !!(await redis.exists(VIEWERS)); } catch { return watching(); }
+    },
     isLeader: () => leader,
     publish(message) {
       redis.publish(CHANNEL, JSON.stringify(message)).catch(() => deliver(message));

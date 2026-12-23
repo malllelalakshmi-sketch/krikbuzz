@@ -15,7 +15,7 @@ async function loop() { // one ball every 2.5 seconds, forever
   setTimeout(loop, 2500);
 }
 loop();
-setInterval(writeCommentary, 30000); // batched to stay inside the free AI limit
+setInterval(writeCommentary, 120000); // every 2 minutes, to stay inside the free AI limit
 
 server.listen(process.env.PORT || 4000, () => {
   console.log('Server running: http://localhost:4000');
