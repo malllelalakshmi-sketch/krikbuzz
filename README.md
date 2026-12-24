@@ -6,7 +6,44 @@ Real-time cricket match centre with AI. Live: https://krikbuzz-pxpv.onrender.com
     npm install --prefix client
     npm start            # http://localhost:4000
 
-Settings (server/.env): DATABASE_URL, GEMINI_API_KEY, ADMIN_EMAIL, ADMIN_PASSWORD, AUTH_SECRET (optional)
+On Windows PowerShell, use `npm.cmd` if `npm` is blocked by the execution policy.
+
+Settings: copy `server/.env.example` to `server/.env` and fill in the values.
+
+## Test logins
+
+| Role | Email | Password |
+|---|---|---|
+| Fan | demo@krikbuzz.com | demo12345 |
+| Admin | shared privately with the evaluator | not stored in this public repo |
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| Signup, login, fan and admin roles | Done. Admin-only simulate checked on the live site |
+| Sequenced balls and scoreboard | Done |
+| WebSocket feed and replay after reconnect | Done. Live link: 50 sockets from one browser got all 6 balls checked, max gap 255 ms |
+| Predictions and leaderboard | Done. "Next one" is read as the neighbouring bucket (3 points) |
+| Chat, rate limit, moderation | Done |
+| AI commentary | Partial: AI lines are batched and limited by the free daily quota; other balls show a standard line |
+| Ask AI and innings summary | Done. Summary highlights are calculated by code |
+| Redis pub/sub across 2 copies | Done. A chat message crossed between the two live copies |
+| Offline scorecard (PWA), voice Ask | Done, checked on the live site |
+| Wicket push notifications | Implemented and unit tested; wicket delivery on the live site not confirmed |
+| Continuous balls | Changed: the match rests after 5 idle minutes to stay inside free limits |
+
+## AI usage log
+
+An AI assistant (Claude, by Anthropic) wrote most of the code and documentation. I ran it, deployed it, set up the services and tested the live site.
+
+| Date | AI helped with | I did |
+|---|---|---|
+| 22 Dec | Project setup, first server, client and database code, fixing errors | Installed tools, set up Neon, GitHub and Render |
+| 23 Dec | Main features, tests, Redis, push, offline and free-limit fixes | Applied changes, pushed commits, deployed, tested on the live site |
+| 24 Dec | README and ARCHITECTURE | Reviewed and submitted |
+
+In the product, Google Gemini is used for commentary, Ask AI and chat moderation.
 
 ## Test
     cd server && npm test      # unit tests + API contract test (in-memory Postgres)
